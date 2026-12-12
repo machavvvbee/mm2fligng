@@ -1,0 +1,214 @@
+--== SkidFling + повтор по тогглу ==--
+local Players = game:GetService("Players")
+local StarterGui = game:GetService("StarterGui")
+local CoreGui = game:GetService("CoreGui")
+local Player = Players.LocalPlayer
+
+local DELAY_BETWEEN = 0.4
+local DELAY_CYCLE = 0.6
+
+local enabled = false
+local OldPos
+local FPDH = workspace.FallenPartsDestroyHeight
+
+local function Message(t, x, d)
+    pcall(function()
+        StarterGui:SetCore("SendNotification", {Title = t, Text = x, Duration = d})
+    end)
+end
+
+local function SkidFling(TargetPlayer)
+    local Character = Player.Character
+    if not Character then return end
+    local Humanoid = Character:FindFirstChildOfClass("Humanoid")
+    local RootPart = (Humanoid and Humanoid.RootPart) or Character:FindFirstChild("HumanoidRootPart")
+    if not Humanoid or not RootPart then return end
+
+    local TCharacter = TargetPlayer.Character
+    if not TCharacter then return end
+
+    local THumanoid = TCharacter:FindFirstChildOfClass("Humanoid")
+    local TRootPart = THumanoid and THumanoid.RootPart
+    local THead = TCharacter:FindFirstChild("Head")
+    local Accessory = TCharacter:FindFirstChildOfClass("Accessory")
+    local Handle = Accessory and Accessory:FindFirstChild("Handle")
+
+    if not TCharacter:FindFirstChildWhichIsA("BasePart") then return end
+
+    if RootPart.Velocity.Magnitude < 50 then
+        OldPos = RootPart.CFrame
+    end
+
+    if THead then
+        workspace.CurrentCamera.CameraSubject = THead
+    elseif Handle then
+        workspace.CurrentCamera.CameraSubject = Handle
+    elseif THumanoid then
+        workspace.CurrentCamera.CameraSubject = THumanoid
+    end
+
+    local FPos = function(BasePart, Pos, Ang)
+        RootPart.CFrame = CFrame.new(BasePart.Position) * Pos * Ang
+        Character:PivotTo(CFrame.new(BasePart.Position) * Pos * Ang)
+        RootPart.Velocity = Vector3.new(9e7, 9e7 * 10, 9e7)
+        RootPart.RotVelocity = Vector3.new(9e8, 9e8, 9e8)
+    end
+
+    local SFBasePart = function(BasePart)
+        local TimeToWait = 2
+        local Time = tick()
+        local Angle = 0
+        local RefRV = function()
+            return (TRootPart and TRootPart.Velocity.Magnitude) or BasePart.Velocity.Magnitude
+        end
+
+        repeat
+            if not (RootPart and THumanoid) then break end
+
+            if BasePart.Velocity.Magnitude < 50 then
+                Angle += 100
+
+                FPos(BasePart, CFrame.new(0, 1.5, 0) + THumanoid.MoveDirection * BasePart.Velocity.Magnitude / 1.25, CFrame.Angles(math.rad(Angle), 0, 0))
+                task.wait()
+                FPos(BasePart, CFrame.new(0, -1.5, 0) + THumanoid.MoveDirection * BasePart.Velocity.Magnitude / 1.25, CFrame.Angles(math.rad(Angle), 0, 0))
+                task.wait()
+                FPos(BasePart, CFrame.new(2.25, 1.5, -2.25) + THumanoid.MoveDirection * BasePart.Velocity.Magnitude / 1.25, CFrame.Angles(math.rad(Angle), 0, 0))
+                task.wait()
+                FPos(BasePart, CFrame.new(-2.25, -1.5, 2.25) + THumanoid.MoveDirection * BasePart.Velocity.Magnitude / 1.25, CFrame.Angles(math.rad(Angle), 0, 0))
+                task.wait()
+                FPos(BasePart, CFrame.new(0, 1.5, 0) + THumanoid.MoveDirection, CFrame.Angles(math.rad(Angle), 0, 0))
+                task.wait()
+                FPos(BasePart, CFrame.new(0, -1.5, 0) + THumanoid.MoveDirection, CFrame.Angles(math.rad(Angle), 0, 0))
+                task.wait()
+            else
+                FPos(BasePart, CFrame.new(0, 1.5, THumanoid.WalkSpeed), CFrame.Angles(math.rad(90), 0, 0))
+                task.wait()
+                FPos(BasePart, CFrame.new(0, -1.5, -THumanoid.WalkSpeed), CFrame.Angles(0, 0, 0))
+                task.wait()
+                FPos(BasePart, CFrame.new(0, 1.5, THumanoid.WalkSpeed), CFrame.Angles(math.rad(90), 0, 0))
+                task.wait()
+                FPos(BasePart, CFrame.new(0, 1.5, RefRV() / 1.25), CFrame.Angles(math.rad(90), 0, 0))
+                task.wait()
+                FPos(BasePart, CFrame.new(0, -1.5, -RefRV() / 1.25), CFrame.Angles(0, 0, 0))
+                task.wait()
+                FPos(BasePart, CFrame.new(0, 1.5, RefRV() / 1.25), CFrame.Angles(math.rad(90), 0, 0))
+                task.wait()
+                FPos(BasePart, CFrame.new(0, -1.5, 0), CFrame.Angles(math.rad(90), 0, 0))
+                task.wait()
+                FPos(BasePart, CFrame.new(0, -1.5, 0), CFrame.Angles(0, 0, 0))
+                task.wait()
+                FPos(BasePart, CFrame.new(0, -1.5, 0), CFrame.Angles(math.rad(-90), 0, 0))
+                task.wait()
+                FPos(BasePart, CFrame.new(0, -1.5, 0), CFrame.Angles(0, 0, 0))
+                task.wait()
+            end
+        until BasePart.Velocity.Magnitude > 500
+            or BasePart.Parent ~= TargetPlayer.Character
+            or TargetPlayer.Parent ~= Players
+            or THumanoid.Sit
+            or Humanoid.Health <= 0
+            or tick() > Time + TimeToWait
+    end
+
+    workspace.FallenPartsDestroyHeight = 0/0
+
+    local BV = Instance.new("BodyVelocity")
+    BV.Name = "EpixVel"
+    BV.Parent = RootPart
+    BV.Velocity = Vector3.new(9e8, 9e8, 9e8)
+    BV.MaxForce = Vector3.new(1/0, 1/0, 1/0)
+
+    Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+
+    if TRootPart and THead and (TRootPart.CFrame.p - THead.CFrame.p).Magnitude > 5 then
+        SFBasePart(THead)
+    elseif TRootPart then
+        SFBasePart(TRootPart)
+    elseif THead then
+        SFBasePart(THead)
+    elseif Handle then
+        SFBasePart(Handle)
+    end
+
+    BV:Destroy()
+    Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+
+    local home = OldPos or RootPart.CFrame
+    repeat
+        RootPart.CFrame = home * CFrame.new(0, 0.5, 0)
+        Character:PivotTo(home * CFrame.new(0, 0.5, 0))
+        Humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+        for _, x in ipairs(Character:GetChildren()) do
+            if x:IsA("BasePart") then
+                x.Velocity, x.RotVelocity = Vector3.zero, Vector3.zero
+            end
+        end
+        task.wait()
+    until (RootPart.Position - home.p).Magnitude < 25 or not enabled
+
+    workspace.CurrentCamera.CameraSubject = Humanoid
+    workspace.FallenPartsDestroyHeight = FPDH or -500
+end
+
+--== Цикл по кд ==--
+task.spawn(function()
+    while true do
+        if enabled then
+            for _, plr in ipairs(Players:GetPlayers()) do
+                if not enabled then break end
+                if plr ~= Player and plr.Parent == Players and plr.Character and plr.Character:FindFirstChildWhichIsA("BasePart") then
+                    pcall(SkidFling, plr)
+                    task.wait(DELAY_BETWEEN)
+                end
+            end
+            task.wait(DELAY_CYCLE)
+        else
+            task.wait(0.1)
+        end
+    end
+end)
+
+--== GUI ==--
+local parent = game:GetService("CoreGui")
+pcall(function()
+    if gethui then parent = gethui() end
+end)
+
+local sg = Instance.new("ScreenGui")
+sg.Name = "SkidFlingGui"
+sg.ResetOnSpawn = false
+sg.IgnoreGuiInset = true
+sg.DisplayOrder = 999
+sg.Parent = parent
+
+local btn = Instance.new("TextButton")
+btn.Name = "Toggle"
+btn.Size = UDim2.fromOffset(160, 46)
+btn.Position = UDim2.new(0.5, 0, 0, 8)
+btn.AnchorPoint = Vector2.new(0.5, 0)
+btn.BackgroundColor3 = Color3.fromRGB(28, 28, 28)
+btn.BackgroundTransparency = 0.1
+btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+btn.Font = Enum.Font.GothamBold
+btn.TextSize = 17
+btn.Text = "FLING: OFF"
+btn.BorderSizePixel = 0
+btn.AutoButtonColor = false
+btn.Parent = sg
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 10)
+corner.Parent = btn
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(80, 80, 80)
+stroke.Parent = btn
+
+btn.MouseButton1Click:Connect(function()
+    enabled = not enabled
+    btn.Text = enabled and "FLING: ON" or "FLING: OFF"
+    btn.BackgroundColor3 = enabled and Color3.fromRGB(0, 135, 60) or Color3.fromRGB(28, 28, 28)
+    stroke.Color = enabled and Color3.fromRGB(0, 220, 100) or Color3.fromRGB(80, 80, 80)
+end)
+
+Message("cosmos / toggle by mod", "Тоггл сверху по центру", 4)
